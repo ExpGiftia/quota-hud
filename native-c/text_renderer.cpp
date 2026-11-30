@@ -12,7 +12,7 @@ static ComPtr<ID2D1Factory> drawing;
 static ComPtr<ID2D1DCRenderTarget> target;
 static ComPtr<ID2D1SolidColorBrush> brush;
 static ComPtr<IDWriteFactory> writing;
-static ComPtr<IDWriteTextFormat> formats[5];
+static ComPtr<IDWriteTextFormat> formats[HUD_META + 1];
 
 static D2D1_COLOR_F color_value(COLORREF color)
 {
@@ -37,9 +37,9 @@ BOOL text_renderer_init(void)
         }
     }
 
-    const float sizes[] = { 13, 13, 27, 11, 20 };
+    const float sizes[] = { 13, 13, 27, 11, 20, 12 };
     const DWRITE_FONT_WEIGHT weights[] = { DWRITE_FONT_WEIGHT_MEDIUM, DWRITE_FONT_WEIGHT_BOLD,
-        DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_WEIGHT_BOLD };
+        DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_WEIGHT_NORMAL };
     DWRITE_TRIMMING trimming = { DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0 };
     for (size_t i = 0; i < ARRAYSIZE(formats); ++i) {
         ComPtr<IDWriteInlineObject> ellipsis;
@@ -123,9 +123,9 @@ void text_renderer_vertical(COLORREF color, int width, int height, const wchar_t
     target->SetTransform(D2D1::Matrix3x2F::Identity());
 }
 
-void text_renderer_ring(COLORREF track, COLORREF fill, float fraction)
+void text_renderer_ring(float x, float y, COLORREF track, COLORREF fill, float fraction)
 {
-    constexpr float x = 136, y = 43, radius = 16, stroke = 2.5f;
+    constexpr float radius = 16, stroke = 2.5f;
     auto circle = D2D1::Ellipse(D2D1::Point2F(x, y), radius, radius);
     brush->SetColor(color_value(track));
     target->DrawEllipse(circle, brush.Get(), stroke);

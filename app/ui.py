@@ -59,22 +59,22 @@ CX_GREEN = "#19C37D"
 WARN = "#F0B429"
 DANGER = "#FF6B6B"
 
-BODY_W = 152
-BODY_H = 152
-BODY_SIDE_PAD = 12
-BALANCE_SIZE = 23
+BODY_W = 162
+BODY_H = 148
+BODY_SIDE_PAD = 16
+BALANCE_SIZE = 24
 RING_SIZE = 32
 RING_GAP = 6
 SHADOW = 7
-SURFACE_RADIUS = 23.0
+SURFACE_RADIUS = 28.0
 GLASS_RADIUS = SURFACE_RADIUS
 DIALOG_RADIUS = 17.0
 MENU_RADIUS = 9.0
 
 # collapsed: the square thins out sideways into a vertical strip on the right edge
-STRIP_W = 28
+STRIP_W = 30
 STRIP_H = BODY_H
-STRIP_RADIUS = 11.0
+STRIP_RADIUS = STRIP_W / 2
 STRIP_ARROW = 16  # chevron centre, measured from the top
 STRIP_TAIL = 15
 
@@ -137,16 +137,6 @@ def faded(c: QColor, alpha: int) -> QColor:
     out = QColor(c)
     out.setAlpha(alpha)
     return out
-
-
-def lighten(c: QColor, t: float) -> QColor:
-    """Lift a colour toward white — used for the glossy top of the fills."""
-    return QColor(
-        round(c.red() + (255 - c.red()) * t),
-        round(c.green() + (255 - c.green()) * t),
-        round(c.blue() + (255 - c.blue()) * t),
-        c.alpha(),
-    )
 
 
 def _paint_shadow(p: QPainter, bounds: QRectF, strength: int, collapsed: bool) -> None:
@@ -241,8 +231,7 @@ class BalanceRing(QWidget):
 
     def set_palette(self, pal: dict) -> None:
         self.track = pal["glass"]["track"]
-        self.accent = pal["green"]
-        self.text = pal["on"]
+        self.colors = pal
         self.update()
 
     def set_fraction(self, fraction: float | None) -> None:
@@ -259,11 +248,15 @@ class BalanceRing(QWidget):
         rect = QRectF(self.rect()).adjusted(2.5, 2.5, -2.5, -2.5)
         p.setPen(QPen(self.track, 2.5))
         p.drawEllipse(rect)
+        color = self.colors["muted"]
+        if self.fraction is not None:
+            severity = "danger" if self.fraction <= 0.15 else "warn" if self.fraction <= 0.35 else "green"
+            color = self.colors[severity]
         if self.fraction:
-            p.setPen(QPen(self.accent, 2.5, Qt.SolidLine, Qt.RoundCap))
+            p.setPen(QPen(color, 2.5, Qt.SolidLine, Qt.RoundCap))
             p.drawArc(rect, 90 * 16, -round(360 * 16 * self.fraction))
-        p.setPen(self.text)
-        p.setFont(qfont(8, QFont.DemiBold))
+        p.setPen(color)
+        p.setFont(qfont(9, QFont.DemiBold))
         p.drawText(self.rect(), Qt.AlignCenter, self.percent_text())
 
 
@@ -354,7 +347,7 @@ class Bar(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedHeight(8)
+        self.setFixedHeight(5)
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
         self._value: float | None = None
         self._track = QColor(255, 255, 255, 34)
@@ -395,24 +388,17 @@ class Bar(QWidget):
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        h = 5.0
-        rect = QRectF(0, (self.height() - h) / 2, self.width(), h)
-        p.setPen(QPen(faded(self._track, 90), 1))
+        h = float(self.height())
+        rect = QRectF(0, 0, self.width(), h)
+        p.setPen(Qt.NoPen)
         p.setBrush(self._track)
-        p.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), h / 2, h / 2)
+        p.drawRoundedRect(rect, h / 2, h / 2)
         if self._value is None or self._value <= 0.3:
             return
-        w = max(h, rect.width() * self._value / 100.0)
-        fill = QRectF(rect.left(), rect.top(), w, h)
-        grad = QLinearGradient(fill.topLeft(), fill.topRight())
-        grad.setColorAt(0.0, QColor(self._accent))
-        grad.setColorAt(1.0, lighten(self._accent, 0.28))
-        p.setPen(Qt.NoPen)
-        p.setBrush(QBrush(grad))
-        p.drawRoundedRect(fill, h / 2, h / 2)
-        # specular line across the upper half makes the fill read as a glass tube
-        p.setPen(QPen(QColor(255, 255, 255, 92), 1.0))
-        p.drawLine(QPointF(fill.left() + h / 2, fill.top() + 1.2), QPointF(fill.right() - h / 2, fill.top() + 1.2))
+        w = rect.width() * self._value / 100.0
+        radius = min(w, h) / 2
+        p.setBrush(self._accent)
+        p.drawRoundedRect(QRectF(0, 0, w, h), radius, radius)
 
 
 class Divider(QWidget):
@@ -681,12 +667,18 @@ class HudWindow(QWidget):
         self.body = QWidget()
         self.body.setAttribute(Qt.WA_TransparentForMouseEvents)
         body = QVBoxLayout(self.body)
-        body.setContentsMargins(BODY_SIDE_PAD, 9, BODY_SIDE_PAD, 8)
+        body.setContentsMargins(BODY_SIDE_PAD, 9, BODY_SIDE_PAD, 6)
         body.setSpacing(0)
 
-        self.ds_name = make_label("DEEPSEEK", 9, SUB, QFont.DemiBold, 1.3)
-        self.ds_name.setFixedHeight(14)
-        body.addWidget(self.ds_name)
+        heading = QHBoxLayout()
+        heading.setSpacing(5)
+        self.ds_dot = QWidget()
+        self.ds_dot.setFixedSize(5, 5)
+        self.ds_name = make_label("DEEPSEEK", 11, TEXT, QFont.Bold)
+        self.ds_name.setFixedHeight(16)
+        heading.addWidget(self.ds_dot, 0, Qt.AlignVCenter)
+        heading.addWidget(self.ds_name, 1)
+        body.addLayout(heading)
 
         balance = QHBoxLayout()
         balance.setSpacing(RING_GAP)
@@ -706,14 +698,13 @@ class HudWindow(QWidget):
         body.addWidget(self.divider)
         body.addSpacing(4)
 
-        self.cx_name = make_label("CHATGPT", 9, SUB, QFont.DemiBold, 1.3)
-        self.cx_name.setFixedHeight(14)
+        self.cx_name = make_label("CHATGPT", 11, TEXT, QFont.Bold)
+        self.cx_name.setFixedHeight(16)
         body.addWidget(self.cx_name)
-        self.cx_reset = make_label("", 9, MUTED)
+        self.cx_reset = make_label("", 10, MUTED)
         self.cx_reset.setFixedHeight(14)
         body.addWidget(self.cx_reset)
 
-        body.addSpacing(2)
         self.row_primary = self._meter_row("5h", "bar_primary", "lb_primary")
         body.addWidget(self.row_primary)
         body.addSpacing(2)
@@ -759,11 +750,11 @@ class HudWindow(QWidget):
     def _apply_palette(self, replay: bool = True) -> None:
         pal = self._palette
         on = material.css(pal["on"])
-        variant = material.css(pal["variant"])
         muted = material.css(pal["muted"])
 
-        self.ds_name.setStyleSheet(f"color:{variant};background:transparent;")
-        self.cx_name.setStyleSheet(f"color:{variant};background:transparent;")
+        self.ds_name.setStyleSheet(f"color:{on};background:transparent;")
+        self.cx_name.setStyleSheet(f"color:{on};background:transparent;")
+        self._style_balance_dot(False)
         self.ds_delta.setStyleSheet(f"color:{muted};background:transparent;")
         self.cx_reset.setStyleSheet(f"color:{muted};background:transparent;")
         self.ds_value.setStyleSheet(f"color:{on};background:transparent;")
@@ -879,6 +870,7 @@ class HudWindow(QWidget):
         pal = self._palette
         on = material.css(pal["on"])
         muted = material.css(pal["muted"])
+        self._style_balance_dot(bool(ds.get("ok")))
         if ds.get("ok"):
             cur = ds.get("currency", "CNY")
             sym = "¥" if cur == "CNY" else "$"
@@ -911,6 +903,11 @@ class HudWindow(QWidget):
             self.ds_delta.setStyleSheet(
                 f"color:{material.css(pal['danger'])};background:transparent;"
             )
+
+    def _style_balance_dot(self, available: bool) -> None:
+        pal = self._palette
+        color = pal["green"] if available else pal["glass"]["track"]
+        self.ds_dot.setStyleSheet(f"background:{material.css(color)}; border-radius:2px;")
 
     def _update_codex(self, cx: dict) -> None:
         mode = cx.get("mode")

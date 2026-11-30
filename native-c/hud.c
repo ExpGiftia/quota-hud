@@ -14,8 +14,9 @@
 #include <wchar.h>
 
 enum {
-    HUD_WIDTH = 168, HUD_HEIGHT = 168, STRIP_WIDTH = 34, COMPACT_PERCENT = 88,
-    GLASS_ALPHA = 160, GLASS_RIM_ALPHA = 24,
+    HUD_WIDTH = 184, HUD_HEIGHT = 168, STRIP_WIDTH = 34, COMPACT_PERCENT = 88,
+    HUD_RADIUS = 32, STRIP_RADIUS = STRIP_WIDTH / 2,
+    GLASS_ALPHA = 198, GLASS_RIM_ALPHA = 32,
     T_REFRESH = 1, T_FULLSCREEN, T_CLOCK, T_SAVE,
     WM_TRAY = WM_APP + 1, WM_READY, WM_MENU_SELECT,
     CMD_SHOW = 100, CMD_REFRESH, CMD_TOP, CMD_ADAPT, CMD_RECOLOR, CMD_SETTINGS, CMD_COLLAPSE, CMD_EXIT,
@@ -177,9 +178,9 @@ static void recolor(void)
             RGB(167, 168, 171), RGB(255, 255, 255), RGB(22, 27, 34), RGB(34, 42, 51),
             RGB(170, 177, 186), RGB(10, 83, 61), RGB(93, 58, 7), RGB(129, 32, 43) };
     } else {
-        palette = (Palette){ mix(RGB(37, 37, 38), seed, 7), mix(RGB(15, 15, 16), seed, 5),
-            RGB(79, 79, 81), RGB(157, 157, 160), RGB(250, 250, 250), RGB(236, 237, 239),
-            RGB(94, 96, 99), RGB(159, 238, 206), RGB(255, 213, 147), RGB(255, 173, 181) };
+        palette = (Palette){ mix(RGB(38, 39, 42), seed, 6), mix(RGB(23, 24, 28), seed, 5),
+            RGB(75, 77, 85), RGB(143, 146, 156), RGB(248, 249, 252), RGB(195, 199, 209),
+            RGB(84, 88, 99), RGB(162, 233, 210), RGB(255, 213, 147), RGB(255, 173, 181) };
     }
     theme_changed = FALSE;
     if (hud) InvalidateRect(hud, NULL, FALSE);
@@ -221,15 +222,15 @@ static void meter(int y, const wchar_t *caption, Limit limit)
 {
     wchar_t value[24] = L"—";
     COLORREF color = palette.muted;
-    text_renderer_label(HUD_DETAIL, palette.muted, 15, y - 5, 43, y + 14, caption, DT_LEFT);
-    text_renderer_fill(palette.track, 44, y + 3, 73, 6, 3);
+    text_renderer_label(HUD_DETAIL, palette.muted, 18, y - 5, 43, y + 14, caption, DT_LEFT);
+    text_renderer_fill(mix(palette.deep, palette.track, 66), 45, y + 3, 82, 5, 2.5f);
     if (limit.available) {
         swprintf_s(value, ARRAYSIZE(value), L"%.0f%%", limit.used);
         color = limit.used >= 85 ? palette.red : limit.used >= 60 ? palette.amber : palette.green;
-        int width = (int)(73 * min(100.0, max(0.0, limit.used)) / 100.0 + 0.5);
-        if (width) text_renderer_fill(color, 44, y + 3, width, 6, min(3.0f, (float)width / 2.0f));
+        int width = (int)(82 * min(100.0, max(0.0, limit.used)) / 100.0 + 0.5);
+        if (width) text_renderer_fill(color, 45, y + 3, width, 5, min(2.5f, (float)width / 2.0f));
     }
-    text_renderer_label(HUD_DETAIL, color, 120, y - 5, 155, y + 14, value, DT_RIGHT);
+    text_renderer_label(HUD_DETAIL, color, 132, y - 5, 166, y + 14, value, DT_RIGHT);
 }
 
 static void countdown(time_t reset, wchar_t *text, size_t size)
@@ -275,25 +276,26 @@ static void paint_content(int width)
         return;
     }
 
-    text_renderer_label(HUD_HEADING, palette.muted, 15, 9, 153, 26, L"DEEPSEEK", DT_LEFT);
+    text_renderer_fill(snapshot.balance_ok ? palette.green : palette.track, 18, 18, 6, 6, 3.0f);
+    text_renderer_label(HUD_HEADING, palette.text, 30, 12, 119, 30, L"DEEPSEEK", DT_LEFT);
     double fraction = deepseek_fraction();
     COLORREF remaining = fraction < 0 ? palette.muted : fraction <= 0.15 ? palette.red :
                           fraction <= 0.35 ? palette.amber : palette.green;
     wchar_t percentage[12] = L"—";
     if (fraction >= 0) swprintf_s(percentage, ARRAYSIZE(percentage), L"%.0f%%", fraction * 100);
-    text_renderer_ring(palette.track, remaining, (float)fraction);
-    text_renderer_label(HUD_RING, remaining, 114, 27, 158, 59, percentage, DT_CENTER);
-    text_renderer_label(wcslen(value) > 6 ? HUD_BALANCE_SMALL : HUD_BALANCE,
-                        snapshot.balance_ok ? palette.text : palette.muted, 15, 26, 108, 63, value, DT_LEFT);
+    text_renderer_ring(148.0f, 46.0f, mix(palette.deep, palette.track, 74), remaining, (float)fraction);
+    text_renderer_label(HUD_RING, remaining, 128, 30, 168, 62, percentage, DT_CENTER);
+    text_renderer_label(wcslen(value) > 7 ? HUD_BALANCE_SMALL : HUD_BALANCE,
+                        snapshot.balance_ok ? palette.text : palette.muted, 18, 29, 125, 61, value, DT_LEFT);
     COLORREF status = palette.muted;
     if (snapshot.balance_ok && snapshot.has_delta) {
         swprintf_s(detail, ARRAYSIZE(detail), L"今日 %+.2f", snapshot.delta);
         if (snapshot.delta > 0.005) status = palette.green;
         else if (snapshot.delta < -0.005) status = palette.amber;
     } else wcscpy_s(detail, ARRAYSIZE(detail), *snapshot.balance_note ? snapshot.balance_note : L"等待刷新");
-    text_renderer_label(HUD_DETAIL, status, 15, 60, 153, 80, detail, DT_LEFT);
-    text_renderer_fill(palette.track, 15, 81, 137, 1, 0.5f);
-    text_renderer_label(HUD_HEADING, palette.muted, 15, 86, 153, 103,
+    text_renderer_label(HUD_META, status, 18, 59, 166, 77, detail, DT_LEFT);
+    text_renderer_fill(mix(palette.deep, palette.track, 57), 18, 81, 148, 1, 0.5f);
+    text_renderer_label(HUD_HEADING, palette.text, 18, 87, 166, 106,
           snapshot.source == ADMIN ? L"OPENAI" : L"CHATGPT", DT_LEFT);
     if (snapshot.source == CODEX && snapshot.allowance_ok) {
         countdown(snapshot.short_limit.reset, reset, ARRAYSIZE(reset));
@@ -313,7 +315,7 @@ static void paint_content(int width)
             meter(145, L"周", snapshot.weekly);
         }
     }
-    text_renderer_label(HUD_DETAIL, palette.muted, 15, 102, 153, 121, detail, DT_LEFT);
+    text_renderer_label(HUD_META, palette.muted, 18, 104, 166, 122, detail, DT_LEFT);
 }
 
 /* Coverage for rounded corners, including the straight edge against the dock. */
@@ -386,7 +388,7 @@ static BOOL render_layer(HWND window, BOOL check_text)
     }
     GdiFlush();
     double scale = height / (double)HUD_HEIGHT;
-    double radius = (config.collapsed ? 13.0 : 24.0) * scale;
+    double radius = (config.collapsed ? STRIP_RADIUS : HUD_RADIUS) * scale;
     unsigned glyph_pixels = 0, glass_pixels = 0;
     COLORREF shades[101];
     for (unsigned i = 0; i < ARRAYSIZE(shades); ++i) shades[i] = mix(palette.tint, palette.deep, i);
@@ -397,7 +399,7 @@ static BOOL render_layer(HWND window, BOOL check_text)
             unsigned outer = coverage(x + 0.5, y + 0.5, width, height, radius, 0, config.collapsed);
             unsigned inner = coverage(x + 0.5, y + 0.5, width, height, radius - scale, scale, config.collapsed);
             unsigned rim = outer > inner ? outer - inner : 0;
-            unsigned sheen = y < 24 * scale ? (unsigned)(30 * (width - x) / width) : 0;
+            unsigned sheen = (unsigned)(47.0 * (width - x) / width * (height - y) / height);
             COLORREF color = mix(tint, mix(palette.edge, palette.light, sheen), rim * 100 / 255);
             unsigned opacity = (GLASS_ALPHA * outer + GLASS_RIM_ALPHA * rim + 127) / 255;
             size_t index = (size_t)y * width + x;
@@ -1156,6 +1158,13 @@ int WINAPI wWinMain(HINSTANCE app, HINSTANCE previous, PWSTR command, int show)
         wcscpy_s(snapshot.currency, ARRAYSIZE(snapshot.currency), L"CNY");
         update_balance_baseline(&deepseek_baseline, &snapshot);
         snapshot.balance = 73;
+        snapshot.has_delta = TRUE;
+        snapshot.delta = -0.45;
+        snapshot.source = CODEX;
+        snapshot.allowance_ok = TRUE;
+        wcscpy_s(snapshot.plan, ARRAYSIZE(snapshot.plan), L"plus");
+        snapshot.short_limit = (Limit){ TRUE, 10, time(NULL) + 7200 };
+        snapshot.weekly = (Limit){ TRUE, 100, time(NULL) + 86400 };
         config.collapsed = FALSE;
         position_hud();
         GetWindowRect(hud, &expanded);
@@ -1181,7 +1190,8 @@ int WINAPI wWinMain(HINSTANCE app, HINSTANCE previous, PWSTR command, int show)
                  !GetDlgItem(settings, ID_DS) || !menu_ok || !theme_ok || !text_ok || !render_layer(hud, FALSE) ||
                  over_glass(0, 0xFFFFFF, RGB(0, 0, 0), GLASS_ALPHA) != ((DWORD)GLASS_ALPHA << 24) ||
                  over_glass(0xEEEEEE, 0xEEEEEE, RGB(0, 0, 0), GLASS_ALPHA) != 0xFFEEEEEE ||
-                 coverage(0.5, 0.5, HUD_WIDTH, HUD_HEIGHT, 16, 0, FALSE) != 0;
+                 coverage(4.5, 8.5, HUD_WIDTH, HUD_HEIGHT, HUD_RADIUS, 0, FALSE) != 0 ||
+                 coverage(19.5, 15.5, HUD_WIDTH, HUD_HEIGHT, HUD_RADIUS, 0, FALSE) != 255;
         DestroyWindow(hud);
     } else {
         sync_visibility();

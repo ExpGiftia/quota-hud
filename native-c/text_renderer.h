@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-typedef enum { HUD_DETAIL, HUD_HEADING, HUD_BALANCE, HUD_RING, HUD_BALANCE_SMALL } HudText;
+typedef enum { HUD_DETAIL, HUD_HEADING, HUD_BALANCE, HUD_RING, HUD_BALANCE_SMALL, HUD_META } HudText;
 
 BOOL text_renderer_init(void);
 void text_renderer_close(void);
@@ -17,7 +17,7 @@ void text_renderer_label(HudText style, COLORREF color, int left, int top, int r
                          const wchar_t *text, UINT alignment);
 void text_renderer_fill(COLORREF color, int x, int y, int width, int height, float radius);
 void text_renderer_vertical(COLORREF color, int width, int height, const wchar_t *text);
-void text_renderer_ring(COLORREF track, COLORREF fill, float fraction);
+void text_renderer_ring(float x, float y, COLORREF track, COLORREF fill, float fraction);
 
 #ifdef __cplusplus
 }
