@@ -17,7 +17,7 @@ Use Windows 10 or 11 x64.
 | Python | Install Python 3.12 and run [启动（调试）.bat](启动（调试）.bat) to set up the environment. Use [启动.vbs](启动.vbs) for later launches. |
 | C | Install Visual Studio with the Desktop development with C++ workload. Run build.cmd from [native-c](native-c/), then open out/QuotaHUD.exe. |
 
-For a packaged build, extract the edition you want and open its EXE. The Python package includes the interpreter and Qt. Keep its whole folder together, including `_internal`.
+Local release artifacts are in `dist`. Extract the edition you want and open its EXE. The C executable runs on its own. Keep the entire Python distribution folder together, including `_internal`.
 
 To build the Python package from the project environment, run the following commands.
 

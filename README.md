@@ -17,7 +17,7 @@ Windows 桌面上的小型额度悬浮窗，提供 Python／PySide6 和 C／Win3
 | Python | 安装 Python 3.12，双击 [启动（调试）.bat](启动（调试）.bat) 创建环境。之后可双击 [启动.vbs](启动.vbs)。 |
 | C | 安装 Visual Studio 的「使用 C++ 的桌面开发」工作负载。从 [native-c](native-c/) 运行 build.cmd，再打开生成的 out/QuotaHUD.exe。 |
 
-如果使用打包版，解压对应版本后打开 EXE。Python 打包版已带解释器和 Qt，移动时请保留整个文件夹，包括 `_internal`。
+本地发布目录为 `dist`。解压对应版本后打开 EXE。C 版可单独运行 EXE，Python 版请保留包括 `_internal` 在内的整个文件夹。
 
 在项目虚拟环境中生成 Python 打包版。
 

@@ -12,6 +12,8 @@
 .\out\QuotaHUD.exe
 ```
 
+从项目根目录运行 `powershell -ExecutionPolicy Bypass -File .\native-c\package.ps1`，可在 `dist` 生成 `QuotaHUD-C.zip` 和解压版目录。程序静态链接 MSVC 运行库，解压到可写目录后即可在 Windows 10／11 x64 上运行。ZIP 中包含 EXE、许可证和说明，首次运行时会创建本地数据目录。
+
 程序优先使用系统安装的思源黑体 CN。C 版在可执行文件旁的 `out/data` 保存设置、余额基线和最近快照。两版的配置文件各自独立，可以在 C 版的设置窗口重新填写密钥。Codex 凭据留空时，从 `CODEX_HOME` 或用户目录下的 `.codex` 读取登录状态。
 
 ## 操作
