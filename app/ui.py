@@ -86,6 +86,8 @@ def qfont(size: int, weight: int = QFont.Normal, spacing: float = 0.0) -> QFont:
     f = QFont()
     f.setFamilies(FONT_STACK)
     f.setPixelSize(size)
+    f.setHintingPreference(QFont.PreferVerticalHinting)
+    f.setStyleStrategy(QFont.PreferAntialias | QFont.NoSubpixelAntialias)
     f.setWeight(QFont.Weight(weight))
     if spacing:
         f.setLetterSpacing(QFont.AbsoluteSpacing, spacing)

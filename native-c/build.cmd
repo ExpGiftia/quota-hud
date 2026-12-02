@@ -22,7 +22,7 @@ cl %CFLAGS% /c /Fo:out\ data.c hud.c test.c
 if errorlevel 1 exit /b 1
 cl /nologo /std:c++17 /utf-8 /W4 /WX /O2 /MT /EHsc /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0A00 /c /Fo:out\ text_renderer.cpp
 if errorlevel 1 exit /b 1
-link /nologo /subsystem:windows "/out:out\%OUTPUT_NAME%" out\hud.obj out\data.obj out\text_renderer.obj user32.lib gdi32.lib shell32.lib comctl32.lib advapi32.lib ole32.lib windowscodecs.lib winhttp.lib crypt32.lib d2d1.lib dwrite.lib dwmapi.lib
+link /nologo /subsystem:windows "/out:out\%OUTPUT_NAME%" out\hud.obj out\data.obj out\text_renderer.obj user32.lib gdi32.lib shell32.lib comctl32.lib advapi32.lib ole32.lib windowscodecs.lib winhttp.lib crypt32.lib d2d1.lib d3d11.lib dwrite.lib dwmapi.lib
 if errorlevel 1 exit /b 1
 link /nologo /subsystem:console /out:out\quota-test.exe out\test.obj out\data.obj winhttp.lib crypt32.lib
 if errorlevel 1 exit /b 1

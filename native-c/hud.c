@@ -382,14 +382,21 @@ static BOOL render_layer(HWND window, BOOL check_text)
         bitmap[i] = CreateDIBSection(screen, &info, DIB_RGB_COLORS, (void **)&pixels[i], NULL, 0);
         if (!bitmap[i]) goto cleanup;
         old[i] = SelectObject(dc[i], bitmap[i]);
-        if (!text_renderer_begin(dc[i], width, height, logical_width, HUD_HEIGHT, i != 0)) goto cleanup;
-        paint_content(logical_width);
-        if (!text_renderer_end()) goto cleanup;
+    }
+    for (;;) {
+        int pass;
+        for (pass = 0; pass < 2; ++pass) {
+            if (!text_renderer_begin(dc[pass], width, height, logical_width, HUD_HEIGHT, pass != 0)) break;
+            paint_content(logical_width);
+            if (!text_renderer_end(pixels[pass])) break;
+        }
+        if (pass == 2) break;
+        if (!text_renderer_use_software()) goto cleanup;
     }
     GdiFlush();
     double scale = height / (double)HUD_HEIGHT;
     double radius = (config.collapsed ? STRIP_RADIUS : HUD_RADIUS) * scale;
-    unsigned glyph_pixels = 0, glass_pixels = 0;
+    unsigned glyph_pixels = 0, glass_pixels = 0, antialiased_pixels = 0;
     COLORREF shades[101];
     for (unsigned i = 0; i < ARRAYSIZE(shades); ++i) shades[i] = mix(palette.tint, palette.deep, i);
     for (int y = 0; y < height; ++y) {
@@ -404,14 +411,15 @@ static BOOL render_layer(HWND window, BOOL check_text)
             unsigned opacity = (GLASS_ALPHA * outer + GLASS_RIM_ALPHA * rim + 127) / 255;
             size_t index = (size_t)y * width + x;
             pixels[0][index] = over_glass(pixels[0][index], pixels[1][index], color, opacity);
-            if (check_text && x >= 15 * scale && x < 110 * scale && y >= 9 * scale && y < 26 * scale) {
+            if (check_text && x >= 30 * scale && x < 110 * scale && y >= 12 * scale && y < 30 * scale) {
                 unsigned alpha = pixels[0][index] >> 24;
                 if (alpha >= 250) ++glyph_pixels;
                 if (alpha == GLASS_ALPHA) ++glass_pixels;
+                if (alpha > GLASS_ALPHA + 3 && alpha < 250) ++antialiased_pixels;
             }
         }
     }
-    if (check_text && (glyph_pixels < 20 || glass_pixels < 20)) goto cleanup;
+    if (check_text && (glyph_pixels < 20 || glass_pixels < 20 || antialiased_pixels < 10)) goto cleanup;
     POINT origin = { 0, 0 }, destination = { bounds.left, bounds.top };
     SIZE size = { width, height };
     BLENDFUNCTION blend = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
@@ -1138,7 +1146,8 @@ int WINAPI wWinMain(HINSTANCE app, HINSTANCE previous, PWSTR command, int show)
     (void)show;
     instance = app;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    BOOL smoke = !wcscmp(command, L"--smoke-test");
+    BOOL require_gpu = !wcscmp(command, L"--smoke-test-gpu");
+    BOOL smoke = require_gpu || !wcscmp(command, L"--smoke-test");
     HANDLE lock = CreateMutexW(NULL, FALSE, smoke ? L"Local\\QuotaHUDNativeSmoke" : L"Local\\QuotaHUDNative");
     if (!lock) return 1;
     if (GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(lock); return 0; }
@@ -1169,6 +1178,8 @@ int WINAPI wWinMain(HINSTANCE app, HINSTANCE previous, PWSTR command, int show)
         position_hud();
         GetWindowRect(hud, &expanded);
         BOOL text_ok = render_layer(hud, TRUE);
+        BOOL was_gpu = text_renderer_use_software();
+        text_ok = text_ok && (!require_gpu || was_gpu) && render_layer(hud, TRUE);
         SetWindowPos(hud, NULL, 0, 0, compact_dpi(HUD_WIDTH, 120), compact_dpi(HUD_HEIGHT, 120),
                      SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOZORDER);
         text_ok = text_ok && render_layer(hud, TRUE);

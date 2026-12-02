@@ -6,6 +6,7 @@ gets out of the way automatically while a fullscreen app is in front.
 from __future__ import annotations
 
 import ctypes
+import os
 import sys
 import time
 from pathlib import Path
@@ -363,6 +364,8 @@ def main() -> int:
     QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
     )
+    if sys.platform == "win32":
+        os.environ.setdefault("QT_QPA_PLATFORM", "direct2d;windows")
     app = QApplication(sys.argv)
     app.setApplicationName("QuotaHUD")
     app.setQuitOnLastWindowClosed(False)
